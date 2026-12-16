@@ -1,0 +1,13 @@
+*
+!/.gitignore
+!/README.md
+!/app.py
+!/extraction.py
+!/core.py
+!/benchmark.py
+!/test_app.py
+!/requirements.txt
+!/logo.jpg
+!/samples/
+!/samples/CV_01.pdf
+!/samples/CV_02.pdf
