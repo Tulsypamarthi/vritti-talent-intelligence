@@ -1,3 +1,4 @@
+from hiring import db_open, details, enrich, inputs, save_extra, hiring
 import hashlib
 from pathlib import Path
 import streamlit as st
@@ -33,7 +34,7 @@ def status(k):
 
 rows = records()
 with st.sidebar:
-    st.caption("WORKSPACE   /   V10.1")
+    st.caption("WORKSPACE   /   V11")
     st.header("Résumé intake")
     files = st.file_uploader("Upload résumés",type="pdf",accept_multiple_files=True)
     demo = st.checkbox("Use fictional samples",value=False)
@@ -43,7 +44,8 @@ batch = [(f.name,f.getvalue()) for f in files]
 if demo:
     batch.extend((p.name,p.read_bytes()) for p in sorted(Path("samples").glob("*.pdf")))
 ids = [hashlib.sha256(b).hexdigest() for _, b in batch]
-review, directory = st.tabs(["Review queue","Saved candidates"])
+db = db_open()
+review, directory, roles = st.tabs(["Review queue","Saved candidates","Recruitment"])
 with review:
     if st.session_state.pop("confirmed",False): st.success("Saved locally.")
     if batch:
@@ -128,9 +130,14 @@ with review:
                         if key+field not in st.session_state:
                             st.session_state[key+field] = draft[field]
                         values[field] = widget(LABELS[field],key=key+field).strip()
+                    st.caption("Verify the suggested skills, dates, pay and availability. Leave unknown values blank.")
+                    inferred = enrich(source)
+                    inferred.update(details(db).get(key,{}))
+                    more = inputs(inferred,"new"+key)
                     if st.form_submit_button("Save reviewed record",type="primary"):
                         try:
                             rows = records(key,Reviewed(**values))
+                            save_extra(db,key,more)
                             drafts.pop(key, None)
                             st.session_state["confirmed"]=True
                             st.rerun()
@@ -156,3 +163,7 @@ with stats.container():
         ("Flagged drafts",sum(bool(drafts[k][1]) for k in pending)),
         ("Saved candidates",len(rows))]):
         col.metric(label,count)
+
+with roles:
+    hiring(db,rows)
+db.close()
